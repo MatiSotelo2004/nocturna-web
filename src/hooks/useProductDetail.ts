@@ -1,29 +1,28 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { getProductById } from "@/services/productService";
-import { Product } from "@/types";
+import { useQuery } from "@tanstack/react-query";
 
 export function useProductDetail() {
   const { id } = useParams<{ id: string }>();
-  const [producto, setProducto] = useState<Product>();
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<string>("");
   const [cantidad, setCantidad] = useState(1);
 
-  useEffect(() => {
-    if (!id) {
-      setError("No se proporcionó un ID de producto válido.");
-      setCargando(false);
-      return;
-    }
+  const {
+    data: producto,
+    isLoading: cargando,
+    error: queryError,
+  } = useQuery({
+    queryKey: ["product", id],
+    queryFn: () => getProductById(id!),
+    enabled: Boolean(id),
+    staleTime: 1000 * 60 * 5,
+  });
 
-    getProductById(id)
-      .then((datos) => {
-        if (datos) setProducto(datos);
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setCargando(false));
-  }, [id]);
+  const error = !id
+    ? "No se proporcionó uin ID de producto válido."
+    : queryError
+      ? (queryError as Error).message || "Error al cargar el producto"
+      : "";
 
   const incrementar = () => {
     if (producto && cantidad < producto.stock) setCantidad((prev) => prev + 1);
