@@ -10,8 +10,6 @@ import {
   updateDoc,
   deleteDoc,
   limit,
-  startAfter,
-  QueryConstraint,
   orderBy,
 } from "firebase/firestore";
 import { db } from "@/firebase/config";
@@ -19,7 +17,6 @@ import { Product } from "@/types";
 
 const PRODUCTS_COLLECTION = "productos";
 const FEAT_PRODUCTS_QUANTITY = 4;
-const PAGE_SIZE = 4;
 
 export interface PaginatedProductsResponse {
   productos: Product[];
@@ -46,35 +43,6 @@ const mapDocumentToProducts = (
   };
 };
 
-export const getProductsPage = async (
-  lastDocSnapshot?: QueryDocumentSnapshot<DocumentData> | null,
-  pageSize: number = PAGE_SIZE,
-): Promise<PaginatedProductsResponse> => {
-  try {
-    const collectionRef = collection(db, PRODUCTS_COLLECTION);
-    const constraints: QueryConstraint[] = [limit(pageSize)];
-    if (lastDocSnapshot) {
-      constraints.push(startAfter(lastDocSnapshot));
-    }
-
-    const q = query(collectionRef, ...constraints);
-    const querySnapshot = await getDocs(q);
-
-    const productos = querySnapshot.docs.map(mapDocumentToProducts);
-    const ultimoDocumento =
-      querySnapshot.docs[querySnapshot.docs.length - 1] || null;
-    const hayMas = querySnapshot.docs.length === pageSize;
-
-    return {
-      productos,
-      ultimoDocumento,
-      hayMas,
-    };
-  } catch (error) {
-    console.error("Error al obtener la página de productos:", error);
-    throw error;
-  }
-};
 
 export const getAllProducts = async (): Promise<Product[]> => {
   try {
