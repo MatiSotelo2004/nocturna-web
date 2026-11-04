@@ -4,7 +4,7 @@ import { Product } from "@/types";
 interface ProductTableProps {
   products: Product[];
   handleEdit: (product: Product) => void;
-  handleDelete: (productId: string) => Promise<void>;
+  handleDelete: (productId: string) => void;
 }
 
 export default function ProductTable({

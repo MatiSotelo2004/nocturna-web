@@ -15,6 +15,7 @@ export default function Home() {
   } = useQuery({
     queryKey: ["feature"],
     queryFn: () => getFeatureProducts(),
+    staleTime: 1000 * 60 * 10,
   });
 
   return (

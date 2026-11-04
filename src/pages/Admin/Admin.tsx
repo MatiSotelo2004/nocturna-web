@@ -1,17 +1,20 @@
-import { useState, useRef, useEffect, ChangeEvent, FormEvent } from "react";
+import { useState, useRef, ChangeEvent, SubmitEvent } from "react";
 import { Link } from "react-router-dom";
 import { Container, Button } from "react-bootstrap";
 import LoadingSpinner from "@/components/UI/LoadingSpinner";
 import ProductForm from "@/components/ProductForm/ProductForm";
 import {
-  getProducts,
   createProduct,
   updateProduct,
   deleteProduct,
+  getAllProducts,
 } from "@/services/productService";
 import ProductTable from "@/components/Admin/ProductTable";
 import { Product } from "@/types";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
+// INTERFACES
 interface ProductFormData extends Omit<
   Product,
   "id" | "precio" | "stock" | "calificacion"
@@ -22,6 +25,7 @@ interface ProductFormData extends Omit<
 }
 
 export default function Admin() {
+  // Estados para producto e imagen
   const [dataForm, setDataForm] = useState<ProductFormData>({
     titulo: "",
     autor: "",
@@ -38,8 +42,6 @@ export default function Admin() {
   const tipoProducto = ["Libro", "Manga", "Comic"];
 
   // Estados para el CRUD y control de flujo
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -47,20 +49,66 @@ export default function Admin() {
 
   const apiKeyImgbb = "be0f52c7f77738c01b17dd458af35dea";
 
-  useEffect(() => {
-    getProducts()
-      .then((datos) => {
-        setProducts(datos);
-      })
-      .catch((error) => {
-        console.error("Error al obtener productos:", error.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
+  // Usa la colleccion products de tanstack query
+  const { data: products = [], isLoading: loading } = useQuery({
+    queryKey: ["products", "all"],
+    queryFn: getAllProducts,
+    staleTime: 1000 * 60 * 10,
+  });
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  const queryClient = useQueryClient();
+
+  // Guardar (Crear o Editar)
+  const saveProductMutation = useMutation({
+    mutationFn: async ({
+      dataToSave,
+      id,
+    }: {
+      dataToSave: Omit<Product, "id">;
+      id?: string | null;
+    }) => {
+      if (id) {
+        await updateProduct(id, dataToSave);
+        return { isEdit: true };
+      } else {
+        await createProduct(dataToSave);
+        return { isEdit: false };
+      }
+    },
+    onSuccess: ({ isEdit }) => {
+      // Invalida todos los queries que empiecen con "productos"
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      toast.success(
+        isEdit
+          ? "Producto actualizado exitosamente"
+          : "Producto agregado exitosamente",
+      );
+    },
+    onError: (error) => {
+      console.error("Error al procesar el producto: ", error);
+      toast.error(
+        "Error al procesar el producto. Por favor, inténtelo de nuevo.",
+      );
+    },
+  });
+
+  // Eliminar
+  const deleteProductMutation = useMutation({
+    mutationFn: (productId: string) => deleteProduct(productId),
+    onSuccess: () => {
+      // Invalida todos los queries que empiecen con "productos"
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      toast.success("Producto eliminado exitosamente");
+    },
+    onError: (error) => {
+      console.error("Error al eliminar el producto: ", error);
+      toast.error(
+        "Error al eliminar el producto. Por favor, inténtelo de nuevo.",
+      );
+    },
+  });
+
+  const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     setSubmitting(true);
 
@@ -85,7 +133,7 @@ export default function Admin() {
         imagenUrl = imgbbData.data.url;
         console.log("Imagen subida a imgbb con éxito:", imagenUrl);
       } else if (!isEditMode) {
-        alert(
+        toast.warning(
           "Por favor, seleccione una imagen antes de enviar el formulario.",
         );
         setSubmitting(false);
@@ -104,27 +152,19 @@ export default function Admin() {
         imagen: imagenUrl,
       };
 
-      if (isEditMode && editingProductId) {
-        // Actualizar el documento en Firestore
-        await updateProduct(editingProductId, dataToSave);
-        console.log("Documento actualizado con ID: ", editingProductId);
-        alert("Producto actualizado exitosamente!");
-      } else {
-        // Agregar el documento a Firestore
-        const newDocId = await createProduct(dataToSave);
-        console.log("Documento agregado con ID: ", newDocId);
-        alert("Producto agregado exitosamente!");
-      }
-
-      // Recargar listado de productos
-      const updatedProducts = await getProducts();
-      setProducts(updatedProducts);
+      // Actualiza el listado de productos con useMutation
+      saveProductMutation.mutate({
+        dataToSave,
+        id: isEditMode ? editingProductId : null,
+      });
 
       // Cerrar formulario y resetear
       handleCancel();
     } catch (error) {
       console.error("Error al procesar el producto: ", error);
-      alert("Error al procesar el producto. Por favor, inténtelo de nuevo.");
+      toast.error(
+        "Error al procesar el producto. Por favor, inténtelo de nuevo.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -160,22 +200,9 @@ export default function Admin() {
     setShowForm(true);
   };
 
-  const handleDelete = async (productId: string) => {
+  const handleDelete = (productId: string) => {
     if (window.confirm("¿Está seguro de que desea eliminar este producto?")) {
-      try {
-        setLoading(true);
-        await deleteProduct(productId);
-        console.log("Documento eliminado con ID: ", productId);
-
-        // Actualizar el estado local
-        setProducts(products.filter((p) => p.id !== productId));
-        alert("Producto eliminado exitosamente!");
-      } catch (error) {
-        console.error("Error al eliminar el producto: ", error);
-        alert("Error al eliminar el producto. Por favor, inténtelo de nuevo.");
-      } finally {
-        setLoading(false);
-      }
+      deleteProductMutation.mutate(productId);
     }
   };
 
@@ -225,7 +252,10 @@ export default function Admin() {
         </div>
 
         {loading ? (
-          <LoadingSpinner text="Cargando catálogo administrativo..." minHeight="300px" />
+          <LoadingSpinner
+            text="Cargando catálogo administrativo..."
+            minHeight="300px"
+          />
         ) : products.length === 0 ? (
           <div className="text-center py-5 text-text-secondary">
             No hay productos registrados en el sistema.
