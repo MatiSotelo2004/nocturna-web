@@ -1,9 +1,8 @@
 import { Form, Button, Spinner } from "react-bootstrap";
 import { FaUserPlus } from "react-icons/fa";
 import styles from "./AuthContainer.module.css";
-import { useState } from "react";
+import { useState, SubmitEvent } from "react";
 import { useAuthStore } from "@/stores/useAuthStore";
-
 
 import { toast } from "sonner";
 
@@ -22,7 +21,7 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
     username: "",
   });
 
-  const handleSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSignUp = async (e: SubmitEvent) => {
     e.preventDefault();
     if (dataForm.pass !== dataForm.confirmPass) {
       toast.error("Las contraseñas no coinciden");
@@ -38,7 +37,9 @@ export default function RegisterForm({ onSwitchToLogin }: RegisterFormProps) {
       );
       toast.success("¡Cuenta creada exitosamente! Bienvenido a Nocturna.");
     } catch (error: any) {
-      toast.error(`Error al registrarse: ${error.message || "No se pudo crear la cuenta"}`);
+      toast.error(
+        `Error al registrarse: ${error.message || "No se pudo crear la cuenta"}`,
+      );
     }
   };
   return (

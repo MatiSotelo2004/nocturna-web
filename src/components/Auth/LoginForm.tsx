@@ -2,7 +2,7 @@ import { Form, Button, Spinner } from "react-bootstrap";
 import { FaSignInAlt } from "react-icons/fa";
 import { useAuthStore } from "@/stores/useAuthStore";
 import styles from "./AuthContainer.module.css";
-import { useState } from "react";
+import { useState, SubmitEvent } from "react";
 
 import { toast } from "sonner";
 
@@ -16,13 +16,15 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     email: "",
     pass: "",
   });
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     try {
       await login(dataForm.email, dataForm.pass);
       toast.success("¡Bienvenido a Nocturna!");
     } catch (error: any) {
-      toast.error(`Error al iniciar sesión: ${error.message || "Credenciales inválidas"}`);
+      toast.error(
+        `Error al iniciar sesión: ${error.message || "Credenciales inválidas"}`,
+      );
     }
   };
 

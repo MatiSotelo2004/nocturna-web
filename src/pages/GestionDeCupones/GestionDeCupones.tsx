@@ -1,4 +1,4 @@
-import { ChangeEvent, useState, useEffect, FormEvent } from "react";
+import { ChangeEvent, useState, useEffect, SubmitEvent } from "react";
 import { db } from "@/firebase/config";
 import {
   getDocs,
@@ -20,7 +20,8 @@ export default function GestionDeCupones() {
   const [crearCupon, setCrearCupon] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  //
+  const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
