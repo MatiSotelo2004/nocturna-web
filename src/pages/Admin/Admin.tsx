@@ -1,6 +1,15 @@
-import { useState, useRef, ChangeEvent, SubmitEvent } from "react";
+import { useState, useRef, useMemo, ChangeEvent, SubmitEvent } from "react";
 import { Link } from "react-router-dom";
 import { Container, Button } from "react-bootstrap";
+import {
+  FaChevronDown,
+  FaPlus,
+  FaSearch,
+  FaBook,
+  FaLayerGroup,
+  FaCoins,
+  FaExclamationTriangle,
+} from "react-icons/fa";
 import LoadingSpinner from "@/components/UI/LoadingSpinner";
 import ProductForm from "@/components/ProductForm/ProductForm";
 import {
@@ -13,6 +22,7 @@ import ProductTable from "@/components/Admin/ProductTable";
 import { Product } from "@/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import styles from "@/components/Admin/Admin.module.css";
 
 // INTERFACES
 interface ProductFormData extends Omit<
@@ -23,6 +33,8 @@ interface ProductFormData extends Omit<
   stock: string;
   calificacion: string;
 }
+
+const STOCK_LOW = 5;
 
 export default function Admin() {
   // Estados para producto e imagen
@@ -47,6 +59,10 @@ export default function Admin() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
 
+  // Estados de los filtros de la tabla
+  const [search, setSearch] = useState("");
+  const [tipoFiltro, setTipoFiltro] = useState("");
+
   const apiKeyImgbb = "be0f52c7f77738c01b17dd458af35dea";
 
   // Usa la colleccion products de tanstack query
@@ -57,6 +73,43 @@ export default function Admin() {
   });
 
   const queryClient = useQueryClient();
+
+  // INDICADORES DEL CATALOGO
+  const stats = useMemo(() => {
+    const valorCatalogo = products.reduce(
+      (acc, product) => acc + product.precio * product.stock,
+      0,
+    );
+    const unidades = products.reduce((acc, product) => acc + product.stock, 0);
+    const sinStock = products.filter((product) => product.stock <= 0).length;
+    const stockBajo = products.filter(
+      (product) => product.stock > 0 && product.stock <= STOCK_LOW,
+    ).length;
+
+    return { valorCatalogo, unidades, sinStock, stockBajo };
+  }, [products]);
+
+  // TIPOS DISPONIBLES PARA FILTRAR
+  const tiposDisponibles = useMemo(
+    () => [...new Set(products.map((product) => product.tipo))].sort(),
+    [products],
+  );
+
+  // FILTRADO DE PRODUCTOS
+  const productosFiltrados = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return products.filter((product) => {
+      const coincideTexto =
+        !term ||
+        product.titulo.toLowerCase().includes(term) ||
+        product.autor.toLowerCase().includes(term);
+
+      const coincideTipo = !tipoFiltro || product.tipo === tipoFiltro;
+
+      return coincideTexto && coincideTipo;
+    });
+  }, [products, search, tipoFiltro]);
 
   // Guardar (Crear o Editar)
   const saveProductMutation = useMutation({
@@ -201,9 +254,19 @@ export default function Admin() {
   };
 
   const handleDelete = (productId: string) => {
-    if (window.confirm("¿Está seguro de que desea eliminar este producto?")) {
-      deleteProductMutation.mutate(productId);
-    }
+    const product = products.find((p) => p.id === productId);
+
+    toast.warning(`¿Eliminar "${product?.titulo ?? "este producto"}"?`, {
+      description: "Esta acción no se puede deshacer.",
+      action: {
+        label: "Eliminar",
+        onClick: () => deleteProductMutation.mutate(productId),
+      },
+      cancel: {
+        label: "Cancelar",
+        onClick: () => {},
+      },
+    });
   };
 
   const handleCancel = () => {
@@ -229,44 +292,165 @@ export default function Admin() {
 
   if (!showForm) {
     return (
-      <Container
-        className="py-5 transicion-pagina"
-        style={{ minHeight: "80vh" }}
-      >
-        <div className="d-flex justify-content-between align-items-center mb-4">
-          <h2 className="text-accent-primary">Panel de Administración</h2>
-          <div className="d-flex gap-3">
-            <Link to="/gestion-cupones">
-              <Button className="btn-gold">Gestionar Cupones</Button>
-            </Link>
-            <Button
-              className="btn-gold"
-              onClick={() => {
-                setIsEditMode(false);
-                setShowForm(true);
-              }}
-            >
-              Agregar Producto
-            </Button>
-          </div>
-        </div>
+      <Container className="py-5 transicion-pagina">
+        <div className={styles.page}>
+          {/* ENCABEZADO */}
+          <div className={styles.pageHeader}>
+            <div>
+              <h2 className={styles.title}>Panel de Administración</h2>
+              <p className={styles.subtitle}>
+                Gestioná el catálogo de la tienda: agregá, editá y eliminá
+                productos, y mantené los cupones de descuento al día.
+              </p>
+            </div>
 
-        {loading ? (
-          <LoadingSpinner
-            text="Cargando catálogo administrativo..."
-            minHeight="300px"
-          />
-        ) : products.length === 0 ? (
-          <div className="text-center py-5 text-text-secondary">
-            No hay productos registrados en el sistema.
+            <div className={styles.headerActions}>
+              <Link
+                to="/gestion-cupones"
+                className="btn-outline-gold d-inline-flex align-items-center gap-2 text-decoration-none"
+              >
+                <span>Gestionar Cupones</span>
+              </Link>
+              <Button
+                className="btn-gold d-inline-flex align-items-center gap-2"
+                onClick={() => {
+                  setIsEditMode(false);
+                  setShowForm(true);
+                }}
+              >
+                <FaPlus style={{ fontSize: "0.75rem" }} />
+                <span>Agregar Producto</span>
+              </Button>
+            </div>
           </div>
-        ) : (
-          <ProductTable
-            products={products}
-            handleDelete={handleDelete}
-            handleEdit={handleEdit}
-          />
-        )}
+
+          {/* INDICADORES */}
+          <div className={styles.statsRow}>
+            <div className={styles.statCard}>
+              <div className={styles.statIcon}>
+                <FaBook />
+              </div>
+              <div>
+                <div className={styles.statValue}>{products.length}</div>
+                <div className={styles.statLabel}>Productos</div>
+              </div>
+            </div>
+
+            <div className={styles.statCard}>
+              <div className={`${styles.statIcon} ${styles.statIconGreen}`}>
+                <FaLayerGroup />
+              </div>
+              <div>
+                <div className={styles.statValue}>{stats.unidades}</div>
+                <div className={styles.statLabel}>Unidades en stock</div>
+              </div>
+            </div>
+
+            <div className={styles.statCard}>
+              <div className={`${styles.statIcon} ${styles.statIconAmber}`}>
+                <FaCoins />
+              </div>
+              <div>
+                <div className={`${styles.statValue} ${styles.statValueSm}`}>
+                  ${stats.valorCatalogo.toLocaleString("es-AR")}
+                </div>
+                <div className={styles.statLabel}>Valor del catálogo</div>
+              </div>
+            </div>
+
+            <div className={styles.statCard}>
+              <div className={`${styles.statIcon} ${styles.statIconCrimson}`}>
+                <FaExclamationTriangle />
+              </div>
+              <div>
+                <div className={styles.statValue}>
+                  {stats.sinStock + stats.stockBajo}
+                </div>
+                <div className={styles.statLabel}>Requieren atención</div>
+              </div>
+            </div>
+          </div>
+
+          {/* BARRA DE FILTROS */}
+          {products.length > 0 && (
+            <div className={styles.toolbar}>
+              <div className={styles.searchWrap}>
+                <FaSearch className={styles.searchIcon} />
+                <input
+                  type="text"
+                  className={styles.searchInput}
+                  placeholder="Buscar por título o autor..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="Buscar productos por título o autor"
+                />
+              </div>
+
+              <div className={styles.selectWrap}>
+                <select
+                  className={styles.select}
+                  value={tipoFiltro}
+                  onChange={(e) => setTipoFiltro(e.target.value)}
+                  aria-label="Filtrar por tipo de producto"
+                >
+                  <option value="">Todos los tipos</option>
+                  {tiposDisponibles.map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {tipo}
+                    </option>
+                  ))}
+                </select>
+                <FaChevronDown className={styles.selectIcon} />
+              </div>
+
+              <span className={styles.resultCount}>
+                {productosFiltrados.length} de {products.length} productos
+              </span>
+            </div>
+          )}
+
+          {/* LISTADO */}
+          {loading ? (
+            <LoadingSpinner
+              text="Cargando catálogo administrativo..."
+              minHeight="300px"
+            />
+          ) : products.length === 0 ? (
+            <div className={styles.emptyState}>
+              <FaBook className={styles.emptyIcon} />
+              <h3 className={styles.emptyTitle}>Catálogo vacío</h3>
+              <p className={styles.emptyText}>
+                Todavía no hay productos registrados. Agregá el primero para
+                empezar a vender.
+              </p>
+              <Button
+                className="btn-gold d-inline-flex align-items-center gap-2"
+                onClick={() => {
+                  setIsEditMode(false);
+                  setShowForm(true);
+                }}
+              >
+                <FaPlus style={{ fontSize: "0.75rem" }} />
+                <span>Agregar Producto</span>
+              </Button>
+            </div>
+          ) : productosFiltrados.length === 0 ? (
+            <div className={styles.emptyState}>
+              <FaSearch className={styles.emptyIcon} />
+              <h3 className={styles.emptyTitle}>Sin resultados</h3>
+              <p className={styles.emptyText}>
+                Ningún producto coincide con los filtros aplicados. Probá
+                modificando la búsqueda o el tipo.
+              </p>
+            </div>
+          ) : (
+            <ProductTable
+              products={productosFiltrados}
+              handleDelete={handleDelete}
+              handleEdit={handleEdit}
+            />
+          )}
+        </div>
       </Container>
     );
   }
