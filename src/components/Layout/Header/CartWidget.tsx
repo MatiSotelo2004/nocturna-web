@@ -8,27 +8,22 @@ export default function CartWidget() {
   const location = useLocation();
   const isActive = location.pathname === "/carrito";
 
+  const label = cantidad
+    ? `Carrito de compras, ${cantidad} producto${cantidad === 1 ? "" : "s"}`
+    : "Carrito de compras, vacío";
+
   return (
     <Link
       to="/carrito"
-      className="text-text-secondary position-relative"
-      style={{ fontSize: "1.3rem" }}
+      className={`${styles.cartButton} ${isActive ? "active" : ""}`}
+      title="Ver carrito"
+      aria-label={label}
     >
-      <FaShoppingCart
-        className={`${styles.navIcons} ${isActive ? "active" : ""}`}
-      />
+      <FaShoppingCart className={styles.cartIcon} />
 
       {cantidad > 0 && (
-        <span
-          className="position-absolute badge rounded-circle"
-          style={{
-            backgroundColor: "var(--accent-crimson)",
-            color: "var(--text-light)",
-            fontSize: "0.65rem",
-            padding: "0.35em 0.5em",
-          }}
-        >
-          {cantidad}
+        <span className={styles.cartBadge} key={cantidad}>
+          {cantidad > 99 ? "99+" : cantidad}
         </span>
       )}
     </Link>
