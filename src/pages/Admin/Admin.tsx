@@ -7,7 +7,6 @@ import {
   FaSearch,
   FaBook,
   FaLayerGroup,
-  FaCoins,
   FaExclamationTriangle,
 } from "react-icons/fa";
 import LoadingSpinner from "@/components/UI/LoadingSpinner";
@@ -76,17 +75,13 @@ export default function Admin() {
 
   // INDICADORES DEL CATALOGO
   const stats = useMemo(() => {
-    const valorCatalogo = products.reduce(
-      (acc, product) => acc + product.precio * product.stock,
-      0,
-    );
     const unidades = products.reduce((acc, product) => acc + product.stock, 0);
     const sinStock = products.filter((product) => product.stock <= 0).length;
     const stockBajo = products.filter(
       (product) => product.stock > 0 && product.stock <= STOCK_LOW,
     ).length;
 
-    return { valorCatalogo, unidades, sinStock, stockBajo };
+    return { unidades, sinStock, stockBajo };
   }, [products]);
 
   // TIPOS DISPONIBLES PARA FILTRAR
@@ -343,18 +338,6 @@ export default function Admin() {
               <div>
                 <div className={styles.statValue}>{stats.unidades}</div>
                 <div className={styles.statLabel}>Unidades en stock</div>
-              </div>
-            </div>
-
-            <div className={styles.statCard}>
-              <div className={`${styles.statIcon} ${styles.statIconAmber}`}>
-                <FaCoins />
-              </div>
-              <div>
-                <div className={`${styles.statValue} ${styles.statValueSm}`}>
-                  ${stats.valorCatalogo.toLocaleString("es-AR")}
-                </div>
-                <div className={styles.statLabel}>Valor del catálogo</div>
               </div>
             </div>
 

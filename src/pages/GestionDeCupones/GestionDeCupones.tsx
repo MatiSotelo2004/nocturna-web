@@ -3,7 +3,6 @@ import { Container } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import {
   FaArrowLeft,
-  FaPercent,
   FaPlus,
   FaSearch,
   FaStar,
@@ -43,15 +42,6 @@ export default function GestionDeCupones() {
   }, [cupones, search]);
 
   // INDICADORES
-  const descuentoPromedio = cupones.length
-    ? Math.round(
-        cupones.reduce(
-          (acc, cupon) => acc + Number(cupon.descuento),
-          0,
-        ) / cupones.length,
-      )
-    : 0;
-
   const mejorDescuento = cupones.length
     ? Math.max(...cupones.map((cupon) => Number(cupon.descuento)))
     : 0;
@@ -165,16 +155,6 @@ export default function GestionDeCupones() {
             <div>
               <div className={styles.statValue}>{cupones.length}</div>
               <div className={styles.statLabel}>Cupones activos</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIcon}>
-              <FaPercent />
-            </div>
-            <div>
-              <div className={styles.statValue}>{descuentoPromedio}%</div>
-              <div className={styles.statLabel}>Descuento promedio</div>
             </div>
           </div>
 

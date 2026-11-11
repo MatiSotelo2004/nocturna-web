@@ -86,21 +86,12 @@
   color: #6ee7a0;
 }
 
-.statIconAmber {
-  background-color: rgba(245, 190, 90, 0.14);
-  color: #f0c674;
-}
-
 .statValue {
   font-family: var(--font-titulo);
   font-size: 1.55rem;
   font-weight: 700;
   color: var(--text-light);
   line-height: 1.1;
-}
-
-.statValueSm {
-  font-size: 1.25rem;
 }
 
 .statLabel {
