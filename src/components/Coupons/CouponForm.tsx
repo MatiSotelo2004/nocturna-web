@@ -1,4 +1,6 @@
 import { ChangeEvent, SubmitEvent } from "react";
+import { FaTicketAlt } from "react-icons/fa";
+import styles from "./Coupons.module.css";
 
 interface NewCouponType {
   codigo: string;
@@ -21,46 +23,59 @@ export default function CouponForm({
   coupon,
 }: CouponFormProps) {
   return (
-    <form
-      onSubmit={onSubmit}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        margin: "auto",
-        alignItems: "center",
-        border: "solid 1px",
-        borderColor: "var(--text-muted)",
-        padding: "1rem 5rem",
-        marginBottom: "15px",
-        borderRadius: ".5rem",
-        gap: "10px",
-      }}
-    >
-      <label>Código: </label>
-      <input
-        type="text"
-        name="codigo"
-        id="codigo"
-        required
-        className="customInput"
-        onChange={onChange}
-        value={coupon.codigo}
-      />
-      <label>Descuento: </label>
-      <input
-        type="number"
-        name="descuento"
-        id="descuento"
-        className="customInput"
-        value={coupon.descuento}
-        onChange={onChange}
-        max={100}
-        min={1}
-        step={1}
-        required
-      />
-      <div className="d-flex gap-3">
+    <form onSubmit={onSubmit} className={styles.formCard}>
+      <div className={styles.formHeader}>
+        <FaTicketAlt style={{ color: "var(--accent-gold)" }} />
+        <h3 className={styles.formTitle}>Nuevo cupón</h3>
+      </div>
+
+      <div className={styles.formGrid}>
+        {/* CODIGO */}
+        <div>
+          <label htmlFor="codigo" className={styles.fieldLabel}>
+            Código
+          </label>
+          <input
+            type="text"
+            name="codigo"
+            id="codigo"
+            required
+            maxLength={20}
+            autoFocus
+            placeholder="NOCTURNA20"
+            className={`${styles.input} ${styles.inputMono}`}
+            onChange={onChange}
+            value={coupon.codigo}
+          />
+        </div>
+
+        {/* DESCUENTO */}
+        <div>
+          <label htmlFor="descuento" className={styles.fieldLabel}>
+            Descuento
+          </label>
+          <div className={styles.fieldWrap}>
+            <input
+              type="number"
+              name="descuento"
+              id="descuento"
+              className={`${styles.input} ${styles.inputWithSuffix}`}
+              value={coupon.descuento}
+              onChange={onChange}
+              max={100}
+              min={1}
+              step={1}
+              placeholder="20"
+              required
+            />
+            <span className={styles.inputSuffix}>%</span>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.formActions}>
         <button
+          type="button"
           className="btn-outline-gold"
           onClick={onCancel}
           disabled={submitting}
@@ -68,7 +83,7 @@ export default function CouponForm({
           Cancelar
         </button>
         <button className="btn-gold" type="submit" disabled={submitting}>
-          Guardar
+          {submitting ? "Guardando..." : "Crear cupón"}
         </button>
       </div>
     </form>
