@@ -1,18 +1,12 @@
-import { ChangeEvent, useState, useEffect, SubmitEvent } from "react";
-import { db } from "@/firebase/config";
-import {
-  getDocs,
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-} from "firebase/firestore";
+import { ChangeEvent, useState, SubmitEvent } from "react";
 import CouponItem from "@/components/Coupons/CouponItem";
 import CouponForm from "@/components/Coupons/CouponForm";
+import LoadingSpinner from "@/components/UI/LoadingSpinner";
 import { Coupon } from "@/types";
+import { toast } from "sonner";
+import { useCoupons } from "@/hooks/useCoupon";
 
 export default function GestionDeCupones() {
-  const [cupones, setCupones] = useState<Coupon[]>([]);
   const [newCupon, setNewCupon] = useState({
     codigo: "",
     descuento: "",
@@ -20,26 +14,49 @@ export default function GestionDeCupones() {
   const [crearCupon, setCrearCupon] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  //
+  const {
+    coupons: cupones,
+    isLoading,
+    isError,
+    error,
+    saveCoupon,
+    deleteCoupon,
+  } = useCoupons();
+
   const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
+
+    if (!newCupon.codigo.trim() || !newCupon.descuento) {
+      toast.error("Por favor, complete todos los campos");
+      return;
+    }
+
+    const descuentoNum = parseInt(newCupon.descuento, 10);
+    if (isNaN(descuentoNum) || descuentoNum < 1 || descuentoNum > 100) {
+      toast.error("El descuento debe ser un porcentaje válido entre 1 y 100");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const dataToSave: Omit<Coupon, "id"> = {
-        codigo: newCupon.codigo,
-        descuento: parseInt(newCupon.descuento),
+        codigo: newCupon.codigo.trim().toUpperCase(),
+        descuento: descuentoNum,
       };
-      const res = await addDoc(collection(db, "cupones"), dataToSave);
-      console.log("Cupon agregado con el Id:", res.id);
-      alert("Cupón agregado con éxito");
-    } catch (e: any) {
-      console.error(e.message);
-    } finally {
+
+      await saveCoupon(dataToSave);
+
       setNewCupon({
         codigo: "",
         descuento: "",
       });
       setCrearCupon(false);
+    } catch (err) {
+      console.error(
+        "Error al crear el cupón:",
+        err instanceof Error ? err.message : err,
+      );
+    } finally {
       setSubmitting(false);
     }
   };
@@ -47,16 +64,12 @@ export default function GestionDeCupones() {
   const handleDelete = async (cuponId: string) => {
     if (window.confirm("¿Está seguro de que desea eliminar este cupón?")) {
       try {
-        const res = doc(db, "cupones", cuponId);
-        await deleteDoc(res);
-        console.log("Documento eliminado con ID: ", cuponId);
-
-        // Actualizar el estado local
-        setCupones(cupones.filter((c: Coupon) => c.id !== cuponId));
-        alert("Cupón eliminado exitosamente!");
-      } catch (error) {
-        console.error("Error al eliminar el cupón: ", error);
-        alert("Error al eliminar el cupón. Por favor, inténtelo de nuevo.");
+        await deleteCoupon(cuponId);
+      } catch (err) {
+        console.error(
+          "Error al eliminar el cupón:",
+          err instanceof Error ? err.message : err,
+        );
       }
     }
   };
@@ -69,27 +82,11 @@ export default function GestionDeCupones() {
     setCrearCupon(false);
     setSubmitting(false);
   };
+
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setNewCupon({ ...newCupon, [name]: value });
   };
-
-  useEffect(() => {
-    const obtenerCupones = async () => {
-      try {
-        const res = await getDocs(collection(db, "cupones"));
-        const lista = res.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        })) as Coupon[];
-        setCupones(lista);
-      } catch (e) {
-        console.error("Error al obtener los cupones:", e);
-        alert("Ocurrió un error al cargar los cupones.");
-      }
-    };
-    obtenerCupones();
-  }, [submitting]);
 
   return (
     <div
@@ -100,21 +97,34 @@ export default function GestionDeCupones() {
         alignItems: "center",
         gap: "3rem",
         paddingTop: "5%",
+        minHeight: "80vh",
       }}
     >
-      <h2 className="text-accent-primary">Administracion de Cupones</h2>
+      <h2 className="text-accent-primary">Administración de Cupones</h2>
+
       <section
         style={{
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
+          width: "100%",
+          maxWidth: "600px",
         }}
       >
-        {cupones.map((cupon) => {
-          return (
+        {isLoading ? (
+          <LoadingSpinner text="Cargando cupones..." minHeight="200px" />
+        ) : isError ? (
+          <div className="text-danger mb-4 text-center">
+            Error al cargar los cupones:{" "}
+            {(error as Error)?.message || "Ocurrió un error inesperado"}
+          </div>
+        ) : cupones.length === 0 ? (
+          <p className="text-muted mb-4">No hay cupones registrados.</p>
+        ) : (
+          cupones.map((cupon) => (
             <CouponItem key={cupon.id} coupon={cupon} onDelete={handleDelete} />
-          );
-        })}
+          ))
+        )}
 
         {crearCupon && (
           <CouponForm
@@ -126,9 +136,11 @@ export default function GestionDeCupones() {
           />
         )}
 
-        <button className="btn-gold" onClick={() => setCrearCupon(true)}>
-          Crear Cupon
-        </button>
+        {!crearCupon && (
+          <button className="btn-gold mt-3" onClick={() => setCrearCupon(true)}>
+            Crear Cupón
+          </button>
+        )}
       </section>
     </div>
   );
